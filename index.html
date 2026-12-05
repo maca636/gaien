@@ -640,6 +640,15 @@ async function loadEvents(){
       data.jingu=null;
     }
     try{
+      // 秩父宮は公式イベント情報(rugby.json)に今日の分があればそれを優先する
+      const rr=await fetch(`./rugby.json?t=${Date.now()}`,{cache:'no-store'});
+      const rj=await rr.json();
+      const t=new Date();
+      const today=`${t.getFullYear()}-${p2(t.getMonth()+1)}-${p2(t.getDate())}`;
+      const list=rj.days&&rj.days[today];
+      if(list&&list.length&&Date.now()-new Date(rj.updated).getTime()<60*3600*1000)data.rugby=list;
+    }catch(e){console.error('rugby error',e);}
+    try{
       const hr=await fetch(`./hall.json?t=${Date.now()}`,{cache:'no-store'});
       const hj=await hr.json();
       const t=new Date();
