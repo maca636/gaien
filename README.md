@@ -45,7 +45,7 @@
 |---|---|---|
 | `jingu` | 明治神宮野球場 | https://www.jingu-stadium.com/event/ |
 | `kokuritsu` | 国立競技場（MUFGスタジアム） | https://jns-e.com/event/ |
-| `rugby` | 秩父宮ラグビー場 | https://www.jpnsport.go.jp/chichibunomiya/event/tabid/59/Default.aspx |
+| `rugby` | 秩父宮ラグビー場 | https://www.jpnsport.go.jp/rugby/event/index.html |
 | `hall` | 日本青年館ホール | https://seinenkan-hall.com/category/performance |
 
 神宮球場の大学野球（東京六大学・東都）は球場サイトに載らないため、各リーグの公式サイトも確認すること。
