@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<!-- 外部への通信をブラウザ側で禁止する設定 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex,nofollow">
+<title>写真集レイアウト</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dedfe0,#17181c);--ink:light-dark(#16181d,#f1f1f3);--sub:light-dark(#53565e,#b0b3bc);--panel:light-dark(#fff,#24262c);--line:light-dark(#c6c8cc,#3d4049);--cloth:light-dark(#2140a8,#1b358e);--deep:light-dark(#152c7c,#101f58);--mark:#ffd21f;--soft:light-dark(#eceef4,#30333c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--cloth);color:#fff;font-weight:700}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.step{display:flex;gap:6px;align-items:center}
+.step button{width:48px;font-size:22px;padding:0;line-height:1}
+.step input{width:84px;height:44px;text-align:center;font-size:20px;font-weight:700;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+select{height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;width:100%}
+</style></head><body>
+
+<style>
+#start{flex:1;overflow:auto;background:var(--cloth);color:#fff;padding:28px 20px 36px;display:grid;align-content:center;justify-items:center;gap:24px}
+#start svg{width:min(78vw,400px);height:auto}
+#start h1{font-size:34px;line-height:1.15;margin:0;font-weight:800}
+#start p{margin:8px 0 0;max-width:34em}
+.setup{width:min(100%,400px);display:grid;gap:16px}
+.setup label,.setup .row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.setup select{width:178px;color:var(--ink)}
+.setup button.go{background:var(--mark);color:#16181d;font-weight:800;font-size:18px;min-height:56px}
+.setup .step button{background:#fff;color:#16181d}
+</style>
+<section id="start">
+  <svg viewBox="0 0 400 230" aria-hidden="true">
+    <path d="M20 40h360v172H20z" fill="#101f58" opacity=".55"/>
+    <path d="M28 30Q116 12 200 34V204Q116 184 28 200Z" fill="#fff"/><path d="M372 30Q284 12 200 34V204Q284 184 372 200Z" fill="#eceef4"/>
+    <path d="M200 34Q176 27 158 25V190Q180 195 200 204Z" fill="#cfd4e2"/>
+    <path d="M46 42Q100 32 146 36V104Q100 100 46 109Z" fill="#8ec5ee"/><path d="M46 94Q72 68 94 86Q118 60 146 88V104Q100 100 46 109Z" fill="#2140a8"/><circle cx="122" cy="52" r="8" fill="#ffd21f"/>
+    <path d="M46 118Q70 113 92 113V176Q70 177 46 182Z" fill="#ef7f5b"/><path d="M100 113Q124 112 146 115V179Q124 176 100 176Z" fill="#f6c6b4"/>
+    <path d="M220 40Q290 22 354 41V182Q290 166 220 182Z" fill="#ffd21f"/><path d="M220 150Q252 112 286 138Q318 96 354 132V182Q290 166 220 182Z" fill="#d9574a"/><circle cx="318" cy="70" r="17" fill="#fff"/>
+  </svg>
+  <div class="setup">
+    <div><h1>写真集レイアウト</h1><p>ページ数を決めて写真を選ぶと、自動で並べます。写真はこの端末の中だけで処理します。</p></div>
+    <div class="row"><span>ページ数</span><div class="step"><button data-n="s-pages" data-d="-1" aria-label="減らす">−</button><input id="s-pages" type="number" inputmode="numeric" min="1" max="200" value="20" aria-label="ページ数"><button data-n="s-pages" data-d="1" aria-label="増やす">＋</button></div></div>
+    <label><span>1ページの最大枚数</span><select id="s-max"></select></label>
+    <label><span>本のサイズ</span><select id="s-size"></select></label>
+    <button class="go" id="s-go">写真を選ぶ</button>
+  </div>
+</section>
+
+<style>
+#app{flex:1;min-height:0;display:flex;flex-direction:column}
+#app header{background:var(--cloth);color:#fff;display:flex;align-items:center;gap:8px;padding:6px 12px}
+#app h1{font-size:16px;margin:0;line-height:1.3;flex:1}
+#info{display:block;font-size:13px;font-weight:400}
+#app header button{background:var(--deep);color:#fff}
+#scroll{flex:1;overflow-y:auto;padding:18px 12px 40px}
+#book{max-width:980px;margin:auto;display:grid;gap:22px}
+#book.single{max-width:520px}
+.spread{display:flex;align-items:flex-start}
+.rtl .spread{flex-direction:row-reverse}
+.half{flex:1 1 0}
+.single .spread{display:grid;gap:22px}.single .half.none{display:none}
+.page{position:relative;overflow:hidden;box-shadow:0 2px 7px #0004}
+.slot{position:absolute;padding:0;border-radius:0;min-height:0;overflow:hidden;background:#8b90a033;display:block}
+.slot img{position:absolute;max-width:none;display:block;pointer-events:none}
+.slot.empty{border:1.5px dashed #7d8395;color:#5b6070;font-size:22px}
+.slot.on::after{content:"";position:absolute;inset:0;border:4px solid var(--mark);box-shadow:inset 0 0 0 2px #16181d}
+.slot b{position:absolute;right:3px;top:3px;background:#d9362b;color:#fff;font-size:13px;line-height:18px;width:18px;border-radius:9px;text-align:center}
+.pg{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;background:none;font-size:14px;color:var(--sub);padding:4px}
+.pg u{color:var(--ink)}
+</style>
+<section id="app" hidden>
+  <header><h1>写真集レイアウト<span id="info"></span></h1><button id="b-view">1ページ表示</button><button id="b-undo">戻す</button></header>
+  <div id="scroll"><div id="book"></div></div>
+
+<style>
+#tray{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px 8px}
+#tray div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+#tray div button{min-height:44px;font-size:14px}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:4px 2px}
+#strip button{flex:none;width:64px;height:64px;padding:0;overflow:hidden;border-radius:4px}
+#strip img{width:100%;height:100%;object-fit:cover;display:block}
+#strip button.on{outline:4px solid var(--mark);outline-offset:-4px}#strip button.on img{opacity:.75}
+#act{background:var(--mark);color:#16181d;padding:8px 12px;font-size:14px}
+#act p{margin:0 0 6px;font-weight:700}
+#act div{display:flex;gap:6px;flex-wrap:wrap}
+#act button{background:#fff;color:#16181d;font-size:14px;padding:6px 12px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;font-size:13px;padding:6px 2px;display:grid;justify-items:center;gap:2px;font-weight:600}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#toast{position:fixed;left:16px;right:16px;bottom:96px;margin:auto;width:fit-content;max-width:480px;background:#16181d;color:#fff;border-radius:8px;padding:12px 16px;font-size:15px;z-index:9;pointer-events:none}
+</style>
+  <div id="act" hidden><p id="act-t"></p><div><button id="a-crop">位置・拡大</button><button id="a-fit"></button><button id="a-out">ページから外す</button><button id="a-del">アプリから削除</button><button id="a-no">選択をやめる</button></div></div>
+  <div id="tray" hidden><div><span id="tray-t"></span><button id="b-fill">空き枠に入れる</button></div><div id="strip"></div></div>
+  <nav>
+    <button id="n-add"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M12 0"/></svg>写真を追加</button>
+    <button id="n-auto"><svg viewBox="0 0 24 24"><path d="M3 3h8v11H3zM14 3h7v6h-7zM14 12h7v9h-7zM3 17h8v4H3z"/></svg>並べ直す</button>
+    <button id="n-set"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h3M12 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg>設定</button>
+    <button id="n-pdf"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>PDFにする</button>
+  </nav>
+</section>
+<div id="toast" role="status" hidden></div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+
+<style>
+dialog{border:0;padding:18px 16px 22px;background:var(--panel);color:var(--ink);width:min(100%,520px);max-width:none;max-height:88%;margin:auto auto 0;border-radius:14px 14px 0 0;overflow:auto}
+@media(min-width:700px){dialog{margin:auto;border-radius:14px}}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:20px;margin:0 0 12px;line-height:1.3}
+dialog .f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;flex-wrap:wrap}
+dialog .f>select{width:180px}dialog .f>input[type=range]{width:180px;height:44px;accent-color:var(--cloth)}
+dialog input[type=color]{width:64px;height:44px;border:1px solid var(--line);border-radius:8px;background:none;padding:3px}
+dialog .b{display:grid;gap:8px;margin-top:12px}
+dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+dialog small{font-size:13px;color:var(--sub);display:block}
+#cnt{display:flex;gap:6px;overflow-x:auto;padding:3px}#cnt button{flex:none;width:44px;padding:0}#cnt .on{background:var(--cloth);color:#fff}
+#t-list h3{font-size:15px;margin:14px 0 0}.tp,#tpl{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.tp button,#tpl button{position:relative;width:66px;border-radius:2px;background:#fff;border:1px solid #888;padding:0}
+.tp button:not(.on){opacity:.4}.tp button.on,#tpl button.on{outline:4px solid var(--mark)}
+.tp i,#tpl i{position:absolute;background:#6f86cf}
+#crop{position:relative;overflow:hidden;margin:auto;background:#8b90a033;touch-action:none;cursor:grab}
+#crop img{position:absolute;max-width:none;pointer-events:none;user-select:none}
+progress{width:100%;height:12px;accent-color:var(--cloth)}
+</style>
+<dialog id="d-set"><h2>設定</h2>
+  <div class="f"><span>ページ数</span><div class="step"><button data-n="c-pages" data-d="-1" aria-label="減らす">−</button><input id="c-pages" type="number" inputmode="numeric" min="1" max="200" aria-label="ページ数"><button data-n="c-pages" data-d="1" aria-label="増やす">＋</button></div></div>
+  <div class="two" id="pgbtn"><button class="main" id="c-re">全体を並べ直す</button><button id="c-keep">今の配置を残す</button></div>
+  <small>「残す」は末尾のページを増減します。減ったページの写真は待機中に移ります。</small>
+  <div class="f"><label for="c-max">1ページの最大枚数</label><select id="c-max"></select></div>
+  <div class="f"><span>自動配置に使うテンプレート<small id="t-n"></small></span><button id="t-open">選ぶ</button></div>
+  <div class="f"><label for="c-size">本のサイズ</label><select id="c-size"></select></div>
+  <div class="f" id="cust"><span>横 × 縦（mm）</span><div class="step"><input id="c-w" type="number" inputmode="numeric" min="50" max="500" aria-label="横"><input id="c-h" type="number" inputmode="numeric" min="50" max="500" aria-label="縦"></div></div>
+  <div class="f"><label for="c-rtl">とじ方</label><select id="c-rtl"><option value="0">左とじ（横書き）</option><option value="1">右とじ（縦書き）</option></select></div>
+  <div class="f"><label for="c-m">ページの余白</label><input id="c-m" type="range" min="0" max="30"></div>
+  <div class="f"><label for="c-g">写真の間隔</label><input id="c-g" type="range" min="0" max="15"></div>
+  <div class="f"><label for="c-bg">紙の色</label><input id="c-bg" type="color"></div>
+  <div class="b"><button data-x>閉じる</button><button id="c-reset">最初からやり直す</button></div>
+</dialog>
+<dialog id="d-tpl"><h2>使うテンプレート</h2><small>黄色の枠が付いた型だけを自動配置に使います。タップで切り替えます。</small>
+  <div class="two"><button id="t-all">全部使う</button><button id="t-none">全部外す</button></div>
+  <div id="t-list"></div>
+  <div class="two"><button data-x>閉じる</button><button class="main" id="t-go">これで並べ直す</button></div>
+</dialog>
+<dialog id="d-page"><h2 id="p-t"></h2>
+  <small>枚数</small><div id="cnt"></div><div id="tpl"></div>
+  <div class="two"><button id="p-auto">このページだけ並べ直す</button><button id="p-lock"></button><button id="p-prev">前のページと交換</button><button id="p-next">次のページと交換</button></div>
+  <small style="margin-top:8px">固定したページは「並べ直す」で変わりません。</small>
+  <div class="b"><button id="p-jpg">このページを画像で保存</button><button class="main" data-x>閉じる</button></div>
+</dialog>
+<dialog id="d-crop"><h2>位置・拡大</h2><div id="crop"><img alt=""></div>
+  <div class="f"><label for="z">拡大</label><input id="z" type="range" min="1" max="4" step=".01"></div><small>写真をドラッグで移動、2本指でも拡大できます。</small>
+  <div class="two"><button data-x>やめる</button><button class="main" id="z-ok">決定</button></div>
+</dialog>
+<dialog id="d-pdf"><h2>PDFにする</h2>
+  <div class="f"><label for="q">画質</label><select id="q"><option value="200">標準（200dpi）</option><option value="300">高画質（300dpi）</option></select></div>
+  <p id="pdf-t"></p><progress id="pdf-p" max="1" value="0" hidden></progress>
+  <div class="two"><button data-x id="pdf-x">閉じる</button><button class="main" id="pdf-go">作成する</button></div>
+</dialog>
+<dialog id="d-ask"><h2 id="ask-t"></h2><div class="two"><button data-x>やめる</button><button class="main" id="ask-ok"></button></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const SIZES={a4p:['A4 縦',210,297],a4l:['A4 横',297,210],b5p:['B5 縦',182,257],a5p:['A5 縦',148,210],a5l:['A5 横',210,148],sq:['正方形 20cm',200,200],sm:['正方形 15cm',150,150],cu:['自分で指定',210,210]};
+// テンプレート: [x,y,w,h] は余白内での割合。b=フチなし, n=写真の形のまま
+const grid=(...rows)=>{const H=rows.length;return rows.flatMap((c,r)=>Array.from({length:c},(_,i)=>[i/c,r/H,1/c,1/H]))};
+const cols=(...cs)=>grid(...cs).map(([x,y,w,h])=>[y,x,h,w]);
+const T=[
+ {r:[[0,0,1,1]],n:1},{r:[[.12,.12,.76,.76]],n:1},{r:[[0,0,1,1]]},{r:[[0,0,1,1]],b:1},
+ {r:grid(1,1)},{r:cols(1,1)},{r:[[0,0,1,.62],[0,.62,1,.38]]},{r:[[0,0,1,.38],[0,.38,1,.62]]},{r:[[0,0,.62,.48],[.38,.52,.62,.48]]},{r:grid(1,1),b:1},
+ {r:[[0,0,1,.6],[0,.6,.5,.4],[.5,.6,.5,.4]]},{r:[[0,0,.5,.4],[.5,0,.5,.4],[0,.4,1,.6]]},{r:[[0,0,.6,1],[.6,0,.4,.5],[.6,.5,.4,.5]]},{r:[[0,0,.4,.5],[0,.5,.4,.5],[.4,0,.6,1]]},{r:grid(1,1,1)},{r:cols(1,1,1)},
+ {r:grid(2,2)},{r:[[0,0,1,.62],[0,.62,1/3,.38],[1/3,.62,1/3,.38],[2/3,.62,1/3,.38]]},{r:[[0,0,.64,1],[.64,0,.36,1/3],[.64,1/3,.36,1/3],[.64,2/3,.36,1/3]]},{r:[[0,0,.6,.5],[.6,0,.4,.5],[0,.5,.4,.5],[.4,.5,.6,.5]]},{r:[[0,0,.5,.6],[.5,0,.5,.4],[0,.6,.5,.4],[.5,.4,.5,.6]]},
+ {r:grid(2,3)},{r:grid(3,2)},{r:cols(2,3)},{r:grid(1,2,2)},{r:grid(2,1,2)},
+ {r:grid(2,2,2)},{r:grid(3,3)},{r:[[0,0,2/3,2/3],[2/3,0,1/3,1/3],[2/3,1/3,1/3,1/3],[0,2/3,1/3,1/3],[1/3,2/3,1/3,1/3],[2/3,2/3,1/3,1/3]]},
+ {r:grid(2,3,2)},{r:cols(2,3,2)},{r:grid(3,1,3)},
+ {r:grid(2,2,2,2)},{r:cols(2,2,2,2)},{r:grid(3,2,3)},
+ {r:grid(3,3,3)},{r:cols(2,3,4)},{r:grid(2,3,4)}];
+const byN=n=>T.map((_,i)=>i).filter(i=>T[i].r.length===n);
+const fresh=()=>({size:'a4p',cw:210,ch:210,m:12,g:4,bg:'#ffffff',max:4,off:[],rtl:0,single:0,ids:[],pages:[]});
+let S=fresh(), hist=[], sel=null, P=new Map(), db=null, cur=0, busy=false;
+const dim=()=>S.size==='cu'?[S.cw,S.ch]:SIZES[S.size].slice(1);
+const blank=()=>({t:0,s:[null],k:0});
+const slotOf=id=>({id,x:.5,y:.5,z:1,f:0});
+
+/* ---- 端末内の保存 ---- */
+const rq=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
+async function openDb(){try{const r=indexedDB.open('photobook-layout',1);r.onupgradeneeded=()=>{r.result.createObjectStore('photos',{keyPath:'id'});r.result.createObjectStore('kv')};db=await rq(r)}catch{db=null}}
+const store=(n,m='readwrite')=>db.transaction(n,m).objectStore(n);
+let st; let warned=false;
+function warnSave(){if(!warned){warned=true;toast('この開き方では作業を保存できません。閉じる前にPDFにしてください。',6000)}}
+function save(){clearTimeout(st);st=setTimeout(async()=>{if(!db)return warnSave();try{await rq(store('kv').put(JSON.stringify(S),'state'))}catch{warnSave()}},250)}
+async function original(id){const p=P.get(id);if(p.blob)return p.blob;return (await rq(store('photos','readonly').get(id))).blob}
+
+/* ---- 通知 ---- */
+let tt;function toast(t,ms=3500){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);if(ms)tt=setTimeout(()=>$('toast').hidden=true,ms)}
+function ask(t,ok,fn){$('ask-t').textContent=t;$('ask-ok').textContent=ok;$('ask-ok').onclick=()=>{$('d-ask').close();fn()};$('d-ask').showModal()}
+
+/* ---- レイアウト計算（単位mm） ---- */
+function rect(pg,i,ar){const [W,H]=dim(),t=T[pg.t],m=t.b?0:Math.min(S.m,W/3,H/3),g=t.b?0:S.g,[x,y,w,h]=t.r[i],w0=W-2*m+g,h0=H-2*m+g;
+ let r=[m+x*w0,m+y*h0,Math.max(1,w*w0-g),Math.max(1,h*h0-g)];
+ if(t.n&&ar){const c=r[2]/r[3];if(ar>c){const n=r[2]/ar;r=[r[0],r[1]+(r[3]-n)/2,r[2],n]}else{const n=r[3]*ar;r=[r[0]+(r[2]-n)/2,r[1],n,r[3]]}}
+ return r}
+function place(o,p,w,h){const c=o.f?Math.min(w/p.w,h/p.h):Math.max(w/p.w,h/p.h)*o.z,dw=p.w*c,dh=p.h*c;return[(w-dw)*(o.f?.5:o.x),(h-dh)*(o.f?.5:o.y),dw,dh]}
+const arOf=id=>{const p=P.get(id);return p.w/p.h};
+const usable=n=>byN(n).filter(t=>!S.off.includes(t));
+function arrange(src,avoid,size=src.length){ // 縦横比の合う型と並びを選ぶ
+ let best=null;const n=size,ids=[...src,...Array(n-src.length).fill(null)],ok=usable(n);
+ for(const t of ok.length?ok:byN(n)){const pg={t},ca=T[t].r.map((_,i)=>{const r=rect(pg,i);return r[2]/r[3]}),o=[...ids];
+  const c=(id,i)=>!id?0:T[t].n?.18:Math.abs(Math.log(arOf(id)/ca[i]));
+  let ch=true,lp=0;while(ch&&lp++<9){ch=false;for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)if(c(o[a],a)+c(o[b],b)>c(o[a],b)+c(o[b],a)+1e-6){[o[a],o[b]]=[o[b],o[a]];ch=true}}
+  const cost=o.reduce((s,id,i)=>s+c(id,i),0)/n+Math.random()*.32+(t===avoid?.4:0);
+  if(!best||cost<best.cost)best={cost,t,o}}
+ return{t:best.t,s:best.o.map(i=>i&&slotOf(i)),k:0}}
+function auto(){
+ const kept=new Set(S.pages.filter(p=>p.k).flatMap(p=>p.s.filter(Boolean).map(s=>s.id)));
+ const ids=S.ids.filter(i=>!kept.has(i)),open=S.pages.map((p,i)=>p.k?-1:i).filter(i=>i>=0),m=open.length;if(!m)return toast('全ページが固定されています。');
+ const can=[1,2,3,4,5,6,7,8,9].filter(n=>n<=S.max&&usable(n).length);if(!can.length)return toast(`最大${S.max}枚までで使えるテンプレートがありません。設定で選んでください。`,5500);
+ const top=can.at(-1),total=Math.min(ids.length,m*top),c=Array(m).fill(0);
+ if(can.length<S.max){let rest=total;for(let i=0;i<m&&rest>0;i++){const want=rest/(m-i),lo=can.filter(n=>n<=want).at(-1),hi=can.find(n=>n>=want)??top;c[i]=lo===undefined?(Math.random()<want/hi||i===m-1?hi:0):hi===lo?lo:Math.random()<(want-lo)/(hi-lo)||i===m-1?hi:lo;rest-=Math.min(rest,c[i])}}
+ else if(total<m)for(let i=0;i<total;i++)c[Math.floor(i*m/total)]=1;
+ else{const b=Math.floor(total/m);c.fill(b);const x=[...c.keys()].sort(()=>Math.random()-.5);for(let i=0;i<total-b*m;i++)c[x[i]]++;
+  for(let k=0;k<m;k++){const a=Math.random()*m|0,z=Math.random()*m|0;if(a!==z&&c[a]>1&&c[z]<top&&c[z]-c[a]<2){c[a]--;c[z]++}}}
+ let at=0,last=-1;open.forEach((pi,i)=>{const g=ids.slice(at,at+c[i]);at+=c[i];S.pages[pi]=g.length?arrange(g,last,c[i]):blank();last=S.pages[pi].t});
+ const left=ids.length-at,none=c.filter(n=>!n).length;
+ if(left>0)toast(`${left}枚が入りきりません。ページ数か、1ページの最大枚数を増やしてください。`,5500);
+ else if(none)toast(`写真が少ないため、${none}ページは空白です。`);
+ else toast('並べました。気に入らなければもう一度「並べ直す」を。')}
+const waiting=()=>{const u=new Set(S.pages.flatMap(p=>p.s.filter(Boolean).map(s=>s.id)));return S.ids.filter(i=>!u.has(i))};
+function setPages(n){while(S.pages.length<n)S.pages.push(blank());S.pages.length=n}
+
+/* ---- 描画 ---- */
+function commit(fn){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift();fn();sel=null;save();render()}
+const pct=(a,b)=>(a/b*100).toFixed(3)+'%';
+function pageHTML(pg,pi){const [W,H]=dim();return pg.s.map((o,i)=>{const p=o&&P.get(o.id),r=rect(pg,i,p&&p.w/p.h),at=`style="left:${pct(r[0],W)};top:${pct(r[1],H)};width:${pct(r[2],W)};height:${pct(r[3],H)}"`;
+ if(!p)return`<button class="slot empty" data-i="${i}" ${at} aria-label="${pi+1}ページ 空き枠">＋</button>`;
+ const d=place(o,p,r[2],r[3]),low=p.w/(d[2]/25.4)<150;
+ return`<button class="slot" data-i="${i}" ${at} aria-label="${pi+1}ページ 写真${i+1}${low?' 画質が粗くなる可能性':''}"><img loading="lazy" alt="" src="${p.url}" style="left:${pct(d[0],r[2])};top:${pct(d[1],r[3])};width:${pct(d[2],r[2])};height:${pct(d[3],r[3])}">${low?'<b>!</b>':''}</button>`}).join('')}
+function render(){
+ const on=S.pages.length>0;$('start').hidden=on;$('app').hidden=!on;if(!on)return;
+ const B=$('book'),n=S.pages.length,sp=Math.ceil((n+1)/2),[W,H]=dim();
+ B.className=(S.rtl?'rtl ':'')+(S.single?'single':'');
+ if(B._n!==n){B._n=n;let h='';for(let k=0;k<sp;k++){h+='<div class="spread">';for(const i of[2*k-1,2*k])h+=i<0||i>=n?'<div class="half none"></div>':`<div class="half"><div class="page" data-p="${i}"></div><button class="pg" data-pg="${i}"></button></div>`;h+='</div>'}B.innerHTML=h}
+ const env=[S.size,W,H,S.m,S.g,S.bg].join();
+ B.querySelectorAll('.page').forEach((e,i)=>{const pg=S.pages[i],key=env+JSON.stringify(pg);if(e._k!==key){e._k=key;e.style.aspectRatio=W+'/'+H;e.style.background=S.bg;e.innerHTML=pageHTML(pg,i);e.nextElementSibling.innerHTML=`${i+1}${pg.k?' 固定中':''} <u>編集</u>`}});
+ const w=waiting(),low=B.querySelectorAll('.slot b').length;
+ $('info').textContent=`${n}ページ・写真${S.ids.length}枚${low?`・！画質注意 ${low}枚`:''}`;
+ $('b-view').textContent=S.single?'見開き表示':'1ページ表示';$('b-undo').disabled=!hist.length;
+ $('tray').hidden=!w.length;$('tray-t').textContent=`待機中の写真 ${w.length}枚`;
+ $('b-fill').disabled=!S.pages.some(p=>p.s.includes(null));
+ const k=w.join();if($('strip')._k!==k){$('strip')._k=k;$('strip').innerHTML=w.map(i=>`<button data-id="${i}" aria-label="待機中の写真"><img loading="lazy" alt="" src="${P.get(i).url}"></button>`).join('')}
+ marks()}
+function marks(){
+ document.querySelectorAll('.slot.on,#strip .on').forEach(e=>e.classList.remove('on'));$('act').hidden=!sel;if(!sel)return;
+ const o=sel.id?null:S.pages[sel.p].s[sel.i],e=sel.id?document.querySelector(`#strip [data-id="${sel.id}"]`):document.querySelector(`[data-p="${sel.p}"] [data-i="${sel.i}"]`);e?.classList.add('on');
+ $('act-t').textContent=sel.id?'入れたい場所の写真か空き枠をタップ':o?'入れ替えたい相手の写真をタップ':waiting().length?'入れる写真をタップ（待機中か、ほかのページから）':'ここに移す写真をほかのページからタップ';
+ $('a-crop').hidden=!o||!!o.f;$('a-fit').hidden=!o||!!T[S.pages[sel.p].t].n;$('a-fit').textContent=o?.f?'枠いっぱいに表示':'写真全体を表示';$('a-out').hidden=!o;$('a-del').hidden=!o&&!sel.id}
+function tap(n){ // n={p,i} か {id}
+ if(!sel){sel=n;return marks()}
+ const a=sel;if(a.id?a.id===n.id:a.p===n.p&&a.i===n.i){sel=null;return marks()}
+ if(a.id&&n.id){sel=n;return marks()}
+ if(a.id||n.id){const s=a.id?n:a,id=a.id||n.id;return commit(()=>{S.pages[s.p].s[s.i]=slotOf(id)})}
+ const A=S.pages[a.p].s,B=S.pages[n.p].s;if(!A[a.i]&&!B[n.i]){sel=n;return marks()}
+ commit(()=>{const t=A[a.i];A[a.i]=B[n.i];B[n.i]=t})}
+$('book').onclick=e=>{const s=e.target.closest('.slot'),g=e.target.closest('.pg');if(s)tap({p:+s.parentNode.dataset.p,i:+s.dataset.i});else if(g){cur=+g.dataset.pg;pageSheet();$('d-page').showModal()}};
+$('strip').onclick=e=>{const b=e.target.closest('button');if(b)tap({id:b.dataset.id})};
+$('a-no').onclick=()=>{sel=null;marks()};
+$('a-out').onclick=()=>{const{p,i}=sel;commit(()=>S.pages[p].s[i]=null)};
+$('a-fit').onclick=()=>{const{p,i}=sel;commit(()=>{const o=S.pages[p].s[i];o.f=o.f?0:1});sel={p,i};marks()};
+$('a-del').onclick=()=>{const id=sel.id||S.pages[sel.p].s[sel.i].id;commit(()=>{S.ids=S.ids.filter(x=>x!==id);S.pages.forEach(p=>p.s=p.s.map(o=>o&&o.id===id?null:o))});toast('削除しました。端末の元の写真はそのままです。')};
+$('b-undo').onclick=()=>{if(!hist.length)return;const v=S.single;S=JSON.parse(hist.pop());S.single=v;sel=null;save();render()};
+$('b-view').onclick=()=>{S.single=S.single?0:1;save();render()};
+$('b-fill').onclick=()=>commit(()=>{const w=waiting();for(const p of S.pages)p.s=p.s.map(o=>o||(w.length?slotOf(w.shift()):null))});
+$('n-auto').onclick=()=>commit(auto);
+
+/* ---- 写真の読み込み ---- */
+const load=b=>new Promise((a,z)=>{const u=URL.createObjectURL(b),i=new Image;i.onload=()=>a([i,u]);i.onerror=()=>{URL.revokeObjectURL(u);z()};i.src=u});
+const toJpg=(c,q)=>new Promise((a,z)=>c.toBlob(b=>b?a(b):z(new Error('blob')),'image/jpeg',q));
+$('file').onchange=async e=>{
+ const fs=[...e.target.files];e.target.value='';if(!fs.length||busy)return;busy=true;const add=[];let bad=0;
+ for(const[k,f]of fs.entries()){toast(`写真を読み込み中 ${k+1} / ${fs.length}`,0);
+  try{const[i,u]=await load(f),w=i.naturalWidth,h=i.naturalHeight,c=document.createElement('canvas'),r=Math.min(1,900/Math.max(w,h));c.width=Math.max(1,w*r);c.height=Math.max(1,h*r);
+   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);const thumb=await toJpg(c,.82);c.width=0;
+   const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),p={id,w,h,url:URL.createObjectURL(thumb),blob:f};
+   if(db)try{await rq(store('photos').put({id,w,h,thumb,blob:f}));p.blob=null}catch{warnSave()}
+   P.set(id,p);add.push(id)}catch{bad++}}
+ busy=false;$('toast').hidden=true;
+ if(add.length){const first=!S.pages.length;
+  if(first){S.size=$('s-size').value;S.max=+$('s-max').value;S.ids=add;setPages(num('s-pages'));auto();hist=[];save();render()}
+  else{commit(()=>S.ids.push(...add));toast(`${add.length}枚を待機中に追加しました。「並べ直す」で全体に配置します。`,5000)}
+  navigator.storage?.persist?.().catch(()=>{})}
+ if(bad)toast(`${bad}枚は読み込めませんでした。JPEGかPNGにして試してください。`,6000)};
+$('s-go').onclick=$('n-add').onclick=()=>busy||$('file').click();
+
+/* ---- 設定 ---- */
+const num=i=>{const v=clamp(Math.round(+$(i).value)||1,1,200);$(i).value=v;return v};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){const i=$(b.dataset.n);i.value=clamp(num(i.id)+ +b.dataset.d,1,200)}if(e.target.closest('[data-x]'))e.target.closest('dialog').close()});
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d&&d.id!=='d-pdf'){const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom)d.close()}}));
+$('s-size').innerHTML=Object.entries(SIZES).filter(([k])=>k!=='cu').map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+$('c-size').innerHTML=Object.entries(SIZES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+$('s-max').innerHTML=$('c-max').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<option value="${n}">${n}枚</option>`).join('');
+$('s-max').value=4;
+$('n-set').onclick=()=>{tplCount();$('c-pages').value=S.pages.length;for(const[i,k]of[['c-max','max'],['c-size','size'],['c-rtl','rtl'],['c-m','m'],['c-g','g'],['c-bg','bg'],['c-w','cw'],['c-h','ch']])$(i).value=S[k];$('cust').hidden=S.size!=='cu';$('d-set').showModal()};
+$('c-re').onclick=()=>{const n=num('c-pages');$('d-set').close();commit(()=>{setPages(n);auto()})};
+$('c-keep').onclick=()=>{const n=num('c-pages');$('d-set').close();commit(()=>setPages(n))};
+for(const[i,k]of[['c-max','max'],['c-rtl','rtl'],['c-m','m'],['c-g','g'],['c-w','cw'],['c-h','ch']])$(i).onchange=()=>commit(()=>{const v=+$(i).value;S[k]=k==='cw'||k==='ch'?clamp(v||200,50,500):v;$(i).value=S[k]});
+$('c-size').onchange=()=>{commit(()=>S.size=$('c-size').value);$('cust').hidden=S.size!=='cu'};
+$('c-bg').onchange=()=>commit(()=>S.bg=$('c-bg').value);
+$('c-reset').onclick=()=>{$('d-set').close();ask('写真と配置をこのアプリからすべて消します。元に戻せません。','すべて消す',async()=>{for(const p of P.values())URL.revokeObjectURL(p.url);P.clear();S=fresh();hist=[];sel=null;clearTimeout(st);$('book')._n=0;$('book').innerHTML='';render();if(db)try{await rq(store('photos').clear());await rq(store('kv').clear())}catch{}})};
+
+/* ---- テンプレート選び ---- */
+const mini=(t,on)=>{const[W,H]=dim();return`<button data-t="${t}" class="${on?'on':''}" aria-pressed="${on}" style="aspect-ratio:${W}/${H}" aria-label="${T[t].r.length}枚のレイアウト">${T[t].r.map((_,i)=>{const r=rect({t},i,T[t].n?1.4:0);return`<i style="left:${pct(r[0],W)};top:${pct(r[1],H)};width:${pct(r[2],W)};height:${pct(r[3],H)}"></i>`}).join('')}</button>`};
+const tplCount=()=>$('t-n').textContent=`${T.length}種類中 ${T.length-S.off.length}種類`;
+function tplList(){tplCount();$('t-list').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<h3>${n}枚${n>S.max?'（最大枚数を超えるため使いません）':''}</h3><div class="tp">${byN(n).map(t=>mini(t,!S.off.includes(t))).join('')}</div>`).join('')}
+$('t-open').onclick=()=>{$('d-set').close();tplList();$('d-tpl').showModal()};
+$('t-list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.t;commit(()=>S.off=S.off.includes(t)?S.off.filter(x=>x!==t):[...S.off,t]);const on=!S.off.includes(t);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)};
+$('t-all').onclick=()=>{commit(()=>S.off=[]);tplList()};$('t-none').onclick=()=>{commit(()=>S.off=T.map((_,i)=>i));tplList()};
+$('t-go').onclick=()=>{$('d-tpl').close();commit(auto)};
+
+/* ---- ページ編集 ---- */
+let cn=1;
+function pageSheet(keep){const pg=S.pages[cur];if(!keep)cn=pg.s.length;$('p-t').textContent=`${cur+1}ページを編集`;
+ $('cnt').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-c="${n}" class="${n===cn?'on':''}">${n}</button>`).join('');
+ $('tpl').innerHTML=byN(cn).map(t=>mini(t,t===pg.t)).join('');
+ $('p-lock').textContent=pg.k?'固定を解除':'このページを固定';$('p-prev').disabled=!cur;$('p-next').disabled=cur>=S.pages.length-1;$('p-auto').disabled=!pg.s.some(Boolean)}
+$('cnt').onclick=e=>{const b=e.target.closest('button');if(b){cn=+b.dataset.c;pageSheet(1)}};
+$('tpl').onclick=e=>{const b=e.target.closest('button');if(!b)return;commit(()=>{const pg=S.pages[cur],t=+b.dataset.t,n=T[t].r.length,f=pg.s.filter(Boolean).slice(0,n);while(f.length<n)f.push(null);pg.t=t;pg.s=f});pageSheet()};
+$('p-auto').onclick=()=>{commit(()=>{const p=S.pages[cur],k=p.k;S.pages[cur]=arrange(p.s.filter(Boolean).map(o=>o.id),p.t);S.pages[cur].k=k});pageSheet()};
+$('p-lock').onclick=()=>{commit(()=>S.pages[cur].k^=1);pageSheet()};
+const mv=d=>{commit(()=>{const a=S.pages;[a[cur],a[cur+d]]=[a[cur+d],a[cur]];cur+=d});pageSheet()};
+$('p-prev').onclick=()=>mv(-1);$('p-next').onclick=()=>mv(1);
+
+/* ---- 切り抜き ---- */
+let C=null;const ptr=new Map();
+$('a-crop').onclick=()=>{const{p,i}=sel,o=S.pages[p].s[i],ph=P.get(o.id),r=rect(S.pages[p],i,ph.w/ph.h);C={p,i,o:{...o},ph,ar:r[2]/r[3]};ptr.clear();$('d-crop').showModal();
+ const mw=$('d-crop').clientWidth-32,mh=innerHeight*.5,w=Math.min(mw,mh*C.ar);C.w=w;C.h=w/C.ar;$('crop').style.width=w+'px';$('crop').style.height=C.h+'px';$('crop').firstElementChild.src=ph.url;$('z').value=o.z;cropDraw()};
+function cropDraw(){const d=place(C.o,C.ph,C.w,C.h),s=$('crop').firstElementChild.style;['left','top','width','height'].forEach((k,i)=>s[k]=d[i]+'px')}
+function zoom(z){C.o.z=clamp(z,1,4);$('z').value=C.o.z;cropDraw()}
+$('z').oninput=()=>zoom(+$('z').value);
+const gap=()=>{const[a,b]=[...ptr.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+$('crop').onpointerdown=e=>{e.preventDefault();try{$('crop').setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,[e.clientX,e.clientY])};
+$('crop').onpointermove=e=>{const q=ptr.get(e.pointerId);if(!q)return;const n=[e.clientX,e.clientY];
+ if(ptr.size===2){const a=gap();ptr.set(e.pointerId,n);if(a>0)zoom(C.o.z*gap()/a)}
+ else if(ptr.size===1){const d=place(C.o,C.ph,C.w,C.h),rx=C.w-d[2],ry=C.h-d[3];if(rx<-.5)C.o.x=clamp(C.o.x+(n[0]-q[0])/rx,0,1);if(ry<-.5)C.o.y=clamp(C.o.y+(n[1]-q[1])/ry,0,1);ptr.set(e.pointerId,n);cropDraw()}};
+$('crop').onpointerup=$('crop').onpointercancel=e=>ptr.delete(e.pointerId);
+$('z-ok').onclick=()=>{$('d-crop').close();commit(()=>S.pages[C.p].s[C.i]=C.o)};
+
+/* ---- 書き出し ---- */
+async function paint(pg,dpi){const[W,H]=dim(),k=Math.min(dpi/25.4,Math.sqrt(16e6/(W*H))),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const x=c.getContext('2d');if(!x)throw new Error('canvas');x.imageSmoothingQuality='high';x.fillStyle=S.bg;x.fillRect(0,0,c.width,c.height);
+ for(const[i,o]of pg.s.entries()){if(!o)continue;const p=P.get(o.id),r=rect(pg,i,p.w/p.h).map(v=>v*k),d=place(o,p,r[2],r[3]),[im,u]=await load(await original(o.id));
+  x.save();x.beginPath();x.rect(...r);x.clip();x.drawImage(im,r[0]+d[0],r[1]+d[1],d[2],d[3]);x.restore();URL.revokeObjectURL(u);im.src=''}
+ const b=await toJpg(c,.92),o={b,w:c.width,h:c.height};c.width=0;return o}
+async function makePdf(dpi,step){const[W,H]=dim(),pw=(W/25.4*72).toFixed(2),ph=(H/25.4*72).toFixed(2),n=S.pages.length,parts=[],off=[];let len=0;
+ const put=v=>{const b=typeof v==='string'?new TextEncoder().encode(v):v;parts.push(b);len+=b.size??b.length},obj=(i,...v)=>{off[i]=len;put(i+' 0 obj\n');v.forEach(put);put('\nendobj\n')};
+ put('%PDF-1.4\n');
+ obj(1,`<</Type/Catalog/Pages 2 0 R/PageLayout/TwoPageRight/ViewerPreferences<</Direction/${S.rtl?'R2L':'L2R'}>>>>`);
+ obj(2,`<</Type/Pages/Count ${n}/Kids[${S.pages.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`);
+ for(let i=0;i<n;i++){if(!step(i,n))return null;const g=await paint(S.pages[i],dpi),a=3+i*3,c=`q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
+  obj(a,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${a+2} 0 R>>>>/Contents ${a+1} 0 R>>`);
+  obj(a+1,`<</Length ${c.length}>>stream\n${c}\nendstream`);
+  obj(a+2,`<</Type/XObject/Subtype/Image/Width ${g.w}/Height ${g.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${g.b.size}>>stream\n`,g.b,'\nendstream')}
+ const x=len;put(`xref\n0 ${off.length}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer<</Size ${off.length}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'})}
+async function saveFile(filename,data){
+ if(!window.claude?.use){
+  if(matchMedia('(pointer:coarse)').matches)try{const f=new File([data],filename,{type:data.type});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return true}}catch(e){if(e.name==='AbortError')throw{code:'declined'}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();return true}
+ const d=await window.claude.use('downloads');if(!d)throw new Error('unavailable');await d.save({filename,data});return true}
+const failMsg=e=>e?.code==='declined'?'保存をやめました。':e?.message==='unavailable'||/unavailable|granted|capability/.test(e?.code||'')?'この開き方では保存できません。SafariやChromeで開いて試してください。':'保存されませんでした。もう一度試すか、SafariやChromeで開いてください。';
+let made=null,run=0;
+function pdfReset(){made=null;$('pdf-go').textContent='作成する';$('pdf-go').disabled=false;$('pdf-p').hidden=true;const e=S.pages.filter(p=>!p.s.some(Boolean)).length,w=waiting().length;$('pdf-t').textContent=`${S.pages.length}ページを書き出します。`+(e?`空白のページが${e}ページあります。`:'')+(w?`待機中の${w}枚は入りません。`:'')}
+$('n-pdf').onclick=()=>{pdfReset();$('d-pdf').showModal()};
+$('q').onchange=()=>{run++;pdfReset()};
+$('d-pdf').onclose=()=>{run++;made=null};
+$('pdf-go').onclick=async()=>{
+ if(made){try{await saveFile('photobook.pdf',made);$('pdf-t').textContent='保存先を確認してください。'}catch(e){$('pdf-t').textContent=failMsg(e)}return}
+ const r=++run;$('pdf-go').disabled=true;$('pdf-p').hidden=false;
+ try{const b=await makePdf(+$('q').value,(i,n)=>{if(r!==run)return false;$('pdf-p').value=i/n;$('pdf-t').textContent=`作成中 ${i+1} / ${n}ページ。画面を閉じずにお待ちください。`;return true});
+  if(!b||r!==run)return;made=b;$('pdf-p').value=1;$('pdf-t').textContent=`できました（${(b.size/1048576).toFixed(1)}MB）。`;$('pdf-go').textContent='保存する'}
+ catch{if(r===run){$('pdf-t').textContent='作成できませんでした。画質を「標準」にして、もう一度試してください。';$('pdf-go').textContent='作成する'}}
+ if(r===run)$('pdf-go').disabled=false};
+$('p-jpg').onclick=async()=>{const n=cur+1;$('p-jpg').disabled=true;$('p-jpg').textContent='作成中';try{const g=await paint(S.pages[cur],300);await saveFile(`page-${String(n).padStart(3,'0')}.jpg`,g.b)}catch(e){$('d-page').close();toast(failMsg(e),5000)}$('p-jpg').disabled=false;$('p-jpg').textContent='このページを画像で保存'};
+
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---- 起動: 前回の続きを開く ---- */
+(async()=>{await openDb();if(!db)return;
+ try{const s=await rq(store('kv','readonly').get('state')),all=await rq(store('photos','readonly').getAll());
+  if(s&&!S.pages.length){const v={...fresh(),...JSON.parse(s)},keep=new Set(v.ids);
+   for(const p of all)if(keep.has(p.id))P.set(p.id,{id:p.id,w:p.w,h:p.h,url:URL.createObjectURL(p.thumb),blob:null});else store('photos').delete(p.id);
+   v.ids=v.ids.filter(i=>P.has(i));v.pages.forEach(p=>p.s=p.s.map(o=>o&&P.has(o.id)?o:null));S=v;render()}}catch{warnSave()}})();
+}
+</script>
+</body></html>
