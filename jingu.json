@@ -1,14 +1,7 @@
 {
  "source": "https://www.jingu-stadium.com/event/json/data.json",
- "updated": "2026-12-26T08:44:48+09:00",
+ "updated": "2026-12-27T08:25:51+09:00",
  "days": {
-  "2026-12-26": [
-   {
-    "time": "08:45",
-    "name": "NPBジュニアトーナメント KONAMI CUP 2026",
-    "sub": ""
-   }
-  ],
   "2026-12-27": [
    {
     "time": "08:45",
